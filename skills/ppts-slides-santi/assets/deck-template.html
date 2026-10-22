@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agents: From Prototype to Production</title>
+<meta name="description" content="Technical talk deck built with the ppts-slides-santi template: single HTML file, 1600x900 stage, keyboard navigation.">
+<meta name="author" content="Your Name">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   DESIGN TOKENS (edit here to re-brand the whole deck)
+   ===================================================================== */
+:root{
+  --bg:#000; --bg-navy:#161D26; --bg-deep:#0A0A12; --bg-deep2:#0D0D14;
+  --card:#12121A; --card2:#1A1A26; --pill:#1B1B26; --border:#34344A; --border2:#262636;
+  --text:#FFFFFF; --body:#C8C8D4; --muted:#A6A6B8; --slate:#94A3B8; --faint:#6C6C80;
+  --purple:#8E48FF; --lavender:#B789F0; --violet:#AD5CFF; --indigo:#6876FF; --magenta:#F242BB;
+  --cyan:#0B9ADD; --sky:#41B3FF; --green:#38EF7D; --neon:#00FF77; --mint:#9FFCEA; --teal:#00D1B2;
+  --orange:#FF9900; --coral:#FF693C; --pink:#FF5C85; --yellow:#FBD332; --red:#FF4D6A;
+  --grad-core:linear-gradient(90deg,#6876FF,#AD72E7);
+  --grad-warm:linear-gradient(90deg,#6876FF,#EF532F);
+  --grad-neon:linear-gradient(90deg,#00FF77,#0B9ADD);
+  --code-bg:#11141F;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:var(--text);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#07070c 0,#000 70%)}
+#stage{position:relative;width:1600px;height:900px;flex:none;transform-origin:center center;overflow:hidden;background:#000;box-shadow:0 0 0 1px #15151f,0 30px 120px rgba(0,0,0,.8)}
+
+/* =====================================================================
+   ENGINE: slides, transitions, entrance animations, SVG drawing
+   ===================================================================== */
+.slide{position:absolute;inset:0;padding:64px 80px 70px;opacity:0;pointer-events:none;
+  transform:translateX(120px) scale(.985);filter:blur(8px);
+  transition:opacity .6s var(--ease),transform .9s var(--ease),filter .7s var(--ease);overflow:hidden}
+.slide.active{opacity:1;pointer-events:auto;transform:none;filter:none;z-index:2}
+.slide.past{transform:translateX(-120px) scale(.985)}
+.slide>*{position:relative;z-index:2}
+.slide>.bg,.slide>canvas.fx{position:absolute;inset:0;z-index:0;pointer-events:none}
+.slide>.notes{display:none}
+
+[data-a]{opacity:0;transition:opacity .7s var(--ease),transform 1s var(--ease),filter .8s var(--ease);transition-delay:var(--d,0s)}
+[data-a="up"]{transform:translateY(46px)}
+[data-a="down"]{transform:translateY(-46px)}
+[data-a="left"]{transform:translateX(-80px)}
+[data-a="right"]{transform:translateX(80px)}
+[data-a="zoom"]{transform:scale(.82)}
+[data-a="pop"]{transform:scale(.4)}
+[data-a="blur"]{filter:blur(14px);transform:scale(1.06)}
+[data-a="flip"]{transform:perspective(900px) rotateX(70deg);transform-origin:top}
+.slide.active [data-a]{opacity:1;transform:none;filter:none}
+.slide:not(.active) [data-a]{transition-delay:0s;transition-duration:.25s}
+
+.draw{stroke-dasharray:var(--len,2000);stroke-dashoffset:var(--len,2000);transition:stroke-dashoffset 1.8s var(--ease);transition-delay:var(--d,.2s)}
+.slide.active .draw{stroke-dashoffset:0}
+.flow{stroke-dasharray:7 9;animation:dash 1.1s linear infinite}
+.flow.slow{animation-duration:2.4s}
+
+/* timeline engine targets: [data-t] toggles .on */
+.tl{opacity:0;transform:translateY(14px);transition:opacity .5s var(--ease),transform .6s var(--ease)}
+.tl.on{opacity:1;transform:none}
+
+@keyframes dash{to{stroke-dashoffset:-32}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(-60px,40px) scale(1.12)}100%{transform:translate(0,0) scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes aurora{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes blink{50%{opacity:0}}
+@keyframes ring{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+@keyframes reveal{to{clip-path:inset(0 0 0 0)}}
+@keyframes glowseq{0%,22%,100%{box-shadow:none;transform:none}6%,16%{box-shadow:0 0 0 1px var(--c) inset,0 0 40px -10px var(--c);transform:translateX(8px)}}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes rotb{to{--ang:360deg}}
+
+/* =====================================================================
+   BACKGROUNDS
+   ===================================================================== */
+.bg-glow::before{content:"";position:absolute;width:900px;height:900px;right:-260px;top:-420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(142,72,255,.34) 0,rgba(142,72,255,.08) 45%,rgba(142,72,255,0) 70%);animation:drift 18s ease-in-out infinite}
+.bg-glow::after{content:"";position:absolute;width:700px;height:700px;left:-300px;bottom:-460px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,255,119,.10) 0,rgba(0,255,119,0) 70%);animation:drift 22s ease-in-out infinite reverse}
+.bg-grid{background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:64px 64px;
+  mask-image:radial-gradient(ellipse at 70% 30%,#000 0,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 70% 30%,#000 0,transparent 75%)}
+.bg-cover{background:linear-gradient(210deg,#7940B3 0%,#2a0f4d 16%,#000 38%,#000 100%)}
+.bg-aurora{background:linear-gradient(115deg,#161D26 30%,#2D50FF 48%,#38EF7D 60%,#8E48FF 74%,#161D26 92%);background-size:260% 260%;animation:aurora 16s ease-in-out infinite}
+.bg-aurora::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,29,38,.97) 0,rgba(22,29,38,.82) 38%,rgba(22,29,38,.15) 75%)}
+
+/* =====================================================================
+   TYPOGRAPHY
+   ===================================================================== */
+.kicker{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--lavender);margin-bottom:14px}
+.kicker::before{content:"";width:5px;height:22px;border-radius:3px;background:var(--purple);box-shadow:0 0 14px var(--purple)}
+.kicker.g{color:var(--green)} .kicker.g::before{background:var(--green);box-shadow:0 0 14px var(--green)}
+.kicker.o{color:var(--orange)} .kicker.o::before{background:var(--orange);box-shadow:0 0 14px var(--orange)}
+.kicker.c{color:var(--sky)} .kicker.c::before{background:var(--cyan);box-shadow:0 0 14px var(--cyan)}
+.kicker.m{color:var(--magenta)} .kicker.m::before{background:var(--magenta);box-shadow:0 0 14px var(--magenta)}
+h1{font-size:78px;line-height:1.02;font-weight:800;letter-spacing:-.02em}
+h2{font-size:46px;line-height:1.08;font-weight:800;letter-spacing:-.015em;max-width:1300px}
+h3{font-size:24px;font-weight:700;line-height:1.2}
+.lead{font-size:22px;line-height:1.45;color:var(--muted);margin-top:14px;max-width:1250px}
+.lead b,.lead strong{color:#fff}
+.hl{background:var(--grad-neon);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl2{background:linear-gradient(90deg,var(--indigo),var(--lavender),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hl3{background:linear-gradient(90deg,var(--orange),var(--coral));-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono{font-family:var(--mono)} .muted{color:var(--muted)} .faint{color:var(--faint)} .body{color:var(--body)}
+.c-g{color:var(--green)} .c-p{color:var(--lavender)} .c-o{color:var(--orange)} .c-c{color:var(--sky)} .c-m{color:var(--magenta)} .c-y{color:var(--yellow)} .c-r{color:var(--red)} .c-n{color:var(--neon)}
+code.i{font-family:var(--mono);font-size:.88em;color:var(--green);background:rgba(56,239,125,.08);border:1px solid rgba(56,239,125,.18);padding:1px 7px;border-radius:6px}
+
+/* =====================================================================
+   LAYOUT HELPERS
+   ===================================================================== */
+.row{display:flex;gap:24px} .col{display:flex;flex-direction:column;gap:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.mt1{margin-top:12px}.mt2{margin-top:24px}.mt3{margin-top:36px}.mt4{margin-top:52px}
+.center{text-align:center}.fill{flex:1}.abs{position:absolute!important}
+
+/* =====================================================================
+   COMPONENTS
+   ===================================================================== */
+.card{position:relative;background:linear-gradient(180deg,#15151f,#101018);border:1px solid var(--border);border-radius:14px;padding:22px 22px 20px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--c,var(--purple)),transparent)}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.09),transparent 60%)}
+.card:hover::after{opacity:1}
+.card h3{font-size:21px;margin-bottom:8px}
+.card p,.card li{font-size:16px;line-height:1.45;color:var(--body)}
+.card ul{list-style:none}.card li{padding-left:18px;position:relative;margin-top:6px}
+.card li::before{content:"";position:absolute;left:0;top:9px;width:7px;height:7px;border-radius:2px;background:var(--c,var(--purple))}
+.card .tag{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--c,var(--lavender));font-weight:700;margin-bottom:10px;display:block}
+.card.glow{box-shadow:0 0 0 1px var(--c,var(--purple)) inset,0 0 40px -8px var(--c,var(--purple))}
+.pill{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;background:var(--pill);border:1px solid var(--c,var(--border));font-family:var(--mono);font-size:14px;color:#fff;white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--green));box-shadow:0 0 10px var(--c,var(--green))}
+.badge{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff;background:var(--c,var(--purple));box-shadow:0 0 24px -4px var(--c,var(--purple))}
+.ico{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,var(--c,var(--indigo)),rgba(173,114,231,.55));box-shadow:0 10px 30px -10px var(--c,var(--indigo))}
+.ico svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ico.sm{width:44px;height:44px;border-radius:12px}.ico.sm svg{width:24px;height:24px}
+.callout{position:absolute;left:80px;right:80px;bottom:78px;display:block;padding:16px 22px;border-radius:12px;background:var(--bg-deep2);border:1px solid var(--border2);border-left:6px solid var(--c,var(--purple));font-size:19px;color:var(--body);line-height:1.4}
+.callout b{color:var(--lavender)} .callout.g{--c:var(--green)} .callout.g b{color:var(--green)} .callout.o{--c:var(--orange)} .callout.o b{color:var(--orange)} .callout.c{--c:var(--cyan)} .callout.c b{color:var(--sky)}
+.demo{display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;font-family:var(--mono);font-size:14px;color:var(--neon);background:rgba(0,255,119,.07);border:1px solid rgba(0,255,119,.35);box-shadow:0 0 22px -6px rgba(0,255,119,.5)}
+.demo::before{content:"\25B6";font-size:11px;animation:blink 1.4s steps(2) infinite}
+.demos{position:absolute!important;right:80px;top:22px;display:flex;gap:8px;z-index:3}
+.foot-src{position:absolute!important;right:80px;bottom:46px;font-family:var(--mono);font-size:11px;color:#5d5d72}
+
+/* code window (animated gradient border) + terminal */
+.code{position:relative;border-radius:16px;padding:3px;background:conic-gradient(from var(--ang),#D1ADEE,#8E48FF,#6876FF,#00FF77,#0B9ADD,#D1ADEE);animation:rotb 8s linear infinite;box-shadow:0 30px 80px -30px rgba(142,72,255,.6)}
+.code .win{background:var(--code-bg);border-radius:13px;overflow:hidden}
+.code .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #222638;background:#0d1019}
+.code .bar i{width:12px;height:12px;border-radius:50%;background:#FF5F57}.code .bar i:nth-child(2){background:#FEBC2E}.code .bar i:nth-child(3){background:#28C840}
+.code .bar span{margin-left:12px;font-family:var(--mono);font-size:13px;color:var(--slate)}
+.code pre{margin:0;padding:18px 22px;font-family:var(--mono);font-size:17px;line-height:1.55;color:#D4D4D4;white-space:pre;overflow:hidden}
+.code.sm pre{font-size:15px;line-height:1.5}
+.tk-k{color:#C586C0}.tk-s{color:#CE9178}.tk-c{color:#6A9955;font-style:italic}.tk-n{color:#B5CEA8}.tk-f{color:#DCDCAA}.tk-d{color:#4EC9B0}.tk-b{color:#569CD6}.tk-t{color:#4EC9B0}
+.term{border-radius:14px;background:#06070b;border:1px solid #23253a;font-family:var(--mono);font-size:15px;line-height:1.55;padding:16px 20px;color:#cfd3dc;white-space:pre-wrap;box-shadow:inset 0 0 40px rgba(0,255,119,.04)}
+.term .p{color:var(--green)}.term .y{color:var(--yellow)}.term .c{color:var(--sky)}.term .g{color:var(--faint)}.term .r{color:#FF8FA3}
+.term .cur::after{content:"\2588";color:var(--green);animation:blink 1s steps(2) infinite;margin-left:2px}
+.term.type{clip-path:inset(0 0 100% 0)}
+.slide.active .term.type{animation:reveal 2s steps(9,end) forwards;animation-delay:var(--td,.7s)}
+
+/* tables, bars, steps, nodes, chat */
+table.t{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:17px}
+table.t th{font-family:var(--mono);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);text-align:left;padding:0 16px;font-weight:700}
+table.t td{background:var(--card);padding:12px 16px;border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);color:var(--body)}
+table.t td:first-child{border-left:1px solid var(--border2);border-radius:10px 0 0 10px;color:#fff;font-weight:600}
+table.t td:last-child{border-right:1px solid var(--border2);border-radius:0 10px 10px 0}
+.bar-h{height:14px;border-radius:99px;background:#1c1c2a;overflow:hidden}
+.bar-h>span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--c,var(--green)),var(--c2,var(--sky)));transition:width 1.4s var(--ease);transition-delay:var(--d,.4s)}
+.slide.active .bar-h>span{width:var(--w)}
+.step-n{display:flex;gap:16px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:#11111a;border:1px solid var(--border2);border-left:5px solid var(--c)}
+.step-n .badge{width:38px;height:38px;font-size:16px}
+.step-n div>b{display:block;font-size:19px}.step-n div>span{display:block;font-size:15px;color:var(--body);margin-top:2px}
+.slide.active .step-n{animation:glowseq 7.5s ease-in-out infinite;animation-delay:calc(var(--i) * 1.5s + 1.5s)}
+.node{position:absolute;border-radius:16px;border:3px solid var(--c);background:#0d0d16;display:flex;align-items:center;justify-content:center;gap:10px;font-size:21px;font-weight:800;color:var(--c);transition:box-shadow .3s,transform .3s}
+.node svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.node.on{box-shadow:0 0 0 2px var(--c),0 0 46px -4px var(--c);transform:scale(1.06)}
+.tok{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:#fff;box-shadow:0 0 24px 6px var(--tc,#00FF77);z-index:6;transition:left 1.1s var(--ease),top 1.1s var(--ease)}
+.lx-step{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;padding:9px 14px;border-radius:12px;background:#11111a;border:1px solid var(--border2);border-left:5px solid var(--c);opacity:.38;transition:all .35s}
+.lx-step.on{opacity:1;box-shadow:0 0 0 1px var(--c) inset,0 0 30px -10px var(--c);transform:translateX(6px)}
+.lx-step i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--c);color:#05050a}
+.lx-step b{display:block;font-size:16px}.lx-step span{display:block;font-family:var(--mono);font-size:12.5px;color:var(--body);margin-top:2px}
+.chat{display:flex;flex-direction:column;gap:12px}
+.msg{max-width:78%;padding:12px 16px;border-radius:16px;font-size:17px;line-height:1.4}
+.msg.h{align-self:flex-start;background:#1d2433;border:1px solid #2f3b55;border-bottom-left-radius:4px}
+.msg.a{align-self:flex-end;background:linear-gradient(135deg,#3b2a66,#24204a);border:1px solid #6b4fd0;border-bottom-right-radius:4px}
+.msg.t{align-self:flex-end;font-family:var(--mono);font-size:14px;background:#0c1a14;border:1px dashed #00FF77;color:#9FFCEA}
+.msg small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:3px;letter-spacing:.08em;text-transform:uppercase}
+.agenda-bar{width:860px;height:62px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:24px;font-weight:700;color:#04140a;
+  background:linear-gradient(90deg,#00FF77,#38EF7D 40%,#0B9ADD);background-size:200% 100%;animation:shimmer 8s linear infinite;box-shadow:0 10px 30px -12px rgba(0,255,119,.7)}
+.agenda-bar span{font-size:15px;font-weight:600;font-family:var(--mono);color:#05210f;opacity:.85}
+.section .sec{position:absolute;left:110px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:44px;max-width:1300px}
+.section .sec h1{font-size:84px}
+.sec-num{position:absolute!important;right:70px;bottom:-60px;font-size:420px;font-weight:900;line-height:1;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.12);z-index:1!important;animation:floaty 9s ease-in-out infinite}
+.sec-ico{width:120px;height:120px;border-radius:30px;display:grid;place-items:center;background:var(--grad-core);box-shadow:0 0 60px -10px #8E48FF}
+.sec-ico svg{width:64px;height:64px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.hot{position:absolute!important;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--c);box-shadow:0 0 18px var(--c);z-index:4!important}
+.hot::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--c);animation:ring 1.8s ease-out infinite}
+
+/* =====================================================================
+   CHROME: footer, progress, HUD, index, speaker notes
+   ===================================================================== */
+.foot{position:absolute;left:80px;right:80px;bottom:22px;display:flex;align-items:center;gap:18px;z-index:5;font-size:11px;color:#6c6c80}
+.foot img{height:22px;opacity:.95}
+.foot .src{font-family:var(--mono);font-size:11px;color:#5d5d72}
+.foot .num{margin-left:auto;margin-right:210px;font-family:var(--mono);font-size:13px;color:#8a8aa0}
+#progress{position:fixed;left:0;top:0;height:3px;width:0;z-index:50;background:linear-gradient(90deg,var(--neon),var(--sky),var(--purple),var(--magenta));transition:width .6s var(--ease);box-shadow:0 0 14px rgba(0,255,119,.6)}
+#hud{position:fixed;right:18px;bottom:14px;z-index:50;display:flex;gap:8px;opacity:.25;transition:opacity .3s}
+#hud:hover{opacity:1}
+#hud button{background:#14141e;border:1px solid #2c2c40;color:#cfd0dc;font-family:var(--mono);font-size:13px;height:34px;min-width:34px;padding:0 10px;border-radius:9px;cursor:pointer}
+#hud button:hover{border-color:var(--purple);color:#fff}
+#index{position:fixed;inset:0;z-index:60;background:rgba(5,5,10,.94);backdrop-filter:blur(10px);display:none;padding:50px 60px;overflow:auto}
+#index.open{display:block}
+#index h4,#notes h4{font-family:var(--mono);color:var(--lavender);letter-spacing:.14em;text-transform:uppercase;font-size:14px;margin-bottom:20px}
+#index .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+#index a{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;background:#11111a;border:1px solid #24243a;color:#d9d9e6;text-decoration:none;font-size:15px}
+#index a:hover,#index a.cur{border-color:var(--green);color:#fff}
+#index a b{font-family:var(--mono);color:var(--green);font-size:13px;min-width:28px}
+#notes{position:fixed;left:18px;right:18px;bottom:60px;z-index:55;max-height:38vh;overflow:auto;display:none;padding:18px 22px;border-radius:14px;background:rgba(8,8,14,.96);border:1px solid #2c2c40;font-size:18px;line-height:1.5;color:#e4e4ee}
+#notes.open{display:block}
+#notes .body p+p{margin-top:8px}
+
+/* reduced motion, static screenshots (?static), print / PDF */
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+.static *,.static *::before,.static *::after{transition:none!important;animation-play-state:paused!important}
+.static .slide.active .term.type{animation:none!important;clip-path:none}
+.static #hud{display:none}
+@page{size:1600px 900px;margin:0}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
+  html,body{overflow:visible!important;height:auto!important;background:#000}
+  #viewport{position:static;display:block;background:#000}
+  #stage{transform:none!important;width:1600px;height:auto;overflow:visible;box-shadow:none;background:#000}
+  .slide{position:relative!important;inset:auto;width:1600px;height:900px;opacity:1!important;transform:none!important;filter:none!important;break-after:page;page-break-after:always;pointer-events:none}
+  .slide [data-a],.slide .tl{opacity:1!important;transform:none!important;filter:none!important}
+  .slide .draw{stroke-dashoffset:0!important}
+  .slide .term.type{clip-path:none!important}
+  .slide .bar-h>span{width:var(--w)!important}
+  #progress,#hud,#index,#notes{display:none!important}
+  /* Chrome's PDF backend draws a hairline at the edge of background-clip:text: print gradient text as solid color */
+  .hl{background:none!important;color:var(--neon)!important} .hl2{background:none!important;color:var(--lavender)!important} .hl3{background:none!important;color:var(--orange)!important}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="viewport"><div id="stage">
+<!-- SVG icon sprite: <svg><use href="#i-name"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <linearGradient id="gCore" x1="0" x2="1"><stop offset="0" stop-color="#6876FF"/><stop offset="1" stop-color="#AD72E7"/></linearGradient>
+  <linearGradient id="gNeon" x1="0" x2="1"><stop offset="0" stop-color="#00FF77"/><stop offset="1" stop-color="#0B9ADD"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ </defs>
+ <symbol id="i-robot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6M2 12v3M22 12v3"/></symbol>
+ <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></symbol>
+ <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+ <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></symbol>
+ <symbol id="i-mem" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+ <symbol id="i-plan" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+ <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-12 7l-5 1 1-4a8 8 0 1 1 16-4z"/></symbol>
+ <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+ <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 7.5l3.5 8.5M17 7.5l-3.5 8.5M7.5 6h9"/></symbol>
+ <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></symbol>
+ <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+ <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2M9 11a12 12 0 0 1 11-8 12 12 0 0 1-8 11l-3 1-1-1z"/><circle cx="15" cy="9" r="1.5"/></symbol>
+</svg>
+
+<!-- ============================ 1. COVER ============================ -->
+<section class="slide nofoot" data-title="Cover" data-init="net">
+  <div class="bg bg-cover"></div><div class="bg bg-grid"></div>
+  <canvas class="fx" width="1600" height="900"></canvas>
+  <div style="position:absolute;left:80px;top:205px;width:900px">
+    <div class="kicker g" data-a="left">Masterclass · Agentic AI · 2026</div>
+    <h1 data-a="left">AI Agents<br><span class="hl">from prototype to production</span></h1>
+    <p class="lead" style="font-size:25px;max-width:820px" data-a="left">The <b>agent loop</b>, <b>tools</b>, <b>memory</b> and <b>guardrails</b>, explained with live demos and runnable code.</p>
+    <div style="margin-top:64px" data-a="up">
+      <div style="font-size:27px;font-weight:800">Your Name</div>
+      <div style="font-size:18px;color:var(--muted);margin-top:6px">Role · Organization</div>
+      <div class="row mt2" style="gap:12px">
+        <span class="pill" style="--c:#38EF7D"><span class="dot"></span>Event · City · 2026</span>
+        <span class="pill" style="--c:#8E48FF">60 min · hands-on</span>
+        <span class="pill" style="--c:#FF9900">Python 3.13</span>
+      </div>
+    </div>
+  </div>
+  <div class="abs" style="right:40px;top:40px;width:760px;height:820px" data-a="zoom">
+    <div style="position:absolute;inset:150px;border-radius:50%;border:1px dashed rgba(0,255,119,.35);animation:spin 40s linear infinite"></div>
+    <div style="position:absolute;inset:230px;border-radius:50%;border:1px solid rgba(142,72,255,.45);animation:spin 26s linear infinite reverse"></div>
+    <div style="position:absolute;left:300px;top:330px;width:160px;height:160px;border-radius:40px;background:var(--grad-core);display:grid;place-items:center;box-shadow:0 0 90px -10px #8E48FF;animation:floaty 7s ease-in-out infinite"><svg viewBox="0 0 24 24" style="width:80px;height:80px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><use href="#i-robot"/></svg></div>
+    <span class="pill abs" style="left:90px;top:230px;--c:#00FF77;animation:floaty 5s ease-in-out infinite"><span class="dot"></span>Model</span>
+    <span class="pill abs" style="right:80px;top:300px;--c:#41B3FF;animation:floaty 6s ease-in-out infinite .6s"><span class="dot" style="--c:#41B3FF"></span>Tools</span>
+    <span class="pill abs" style="left:110px;bottom:230px;--c:#AD5CFF;animation:floaty 7s ease-in-out infinite 1s"><span class="dot" style="--c:#AD5CFF"></span>Memory</span>
+    <span class="pill abs" style="right:110px;bottom:180px;--c:#FF9900;animation:floaty 5.5s ease-in-out infinite .3s"><span class="dot" style="--c:#FF9900"></span>Loop</span>
+  </div>
+  <aside class="notes"><p>Welcome. One sentence on who you are and why this topic matters to this audience.</p><p>Promise: by the end everyone can build, evaluate and ship a small agent.</p></aside>
+</section>
+
+<!-- ============================ 2. CONTEXT ============================ -->
+<section class="slide" data-title="Context: things move fast">
+  <div class="bg bg-glow"></div>
+  <div class="kicker">Context</div>
+  <h2 data-a="up">Developer tooling is changing <span class="hl2">really fast</span></h2>
+  <p class="lead" data-a="up">From autocomplete to fleets of agents: the job moves from <b>writing every line</b> to <b>orchestrating agents</b>.</p>
+  <svg viewBox="0 0 1440 470" style="position:absolute;left:80px;top:215px;width:1440px;height:470px">
+    <path class="draw" d="M40 330 C 300 330, 420 300, 600 250 S 980 120, 1400 40" stroke="url(#gNeon)" stroke-width="5" fill="none" filter="url(#glow)"/>
+    <path d="M40 380 H1400" stroke="#2a2a3c" stroke-width="2"/>
+    <circle r="9" fill="#00FF77" filter="url(#glow)"><animateMotion dur="6s" repeatCount="indefinite" path="M40 330 C 300 330, 420 300, 600 250 S 980 120, 1400 40"/></circle>
+  </svg>
+  <div class="grid6" style="position:absolute;left:80px;right:80px;top:620px">
+    <div class="card" style="--c:#6C6C80" data-a="up"><span class="tag">Stage 1</span><h3>Autocomplete</h3><p>The editor suggests the next line.</p></div>
+    <div class="card" style="--c:#41B3FF" data-a="up"><span class="tag">Stage 2</span><h3>Chat</h3><p>Copy and paste from an assistant.</p></div>
+    <div class="card" style="--c:#6876FF" data-a="up"><span class="tag">Stage 3</span><h3>Prompting</h3><p>Natural language drives the code.</p></div>
+    <div class="card" style="--c:#AD5CFF" data-a="up"><span class="tag">Stage 4</span><h3>Coding agents</h3><p>Whole tasks, human in the loop.</p></div>
+    <div class="card" style="--c:#F242BB" data-a="up"><span class="tag">Stage 5</span><h3>Harnesses</h3><p>Autonomy with clear limits.</p></div>
+    <div class="card glow" style="--c:#00FF77" data-a="up"><span class="tag">Next</span><h3>Agent fleets</h3><p>Teams of specialized agents.</p></div>
+  </div>
+  <aside class="notes"><p>Walk the curve left to right. Ask the room which stage they work in today.</p></aside>
+</section>
+
+<!-- ============================ 3. NUMBERS ============================ -->
+<section class="slide" data-title="Sample metrics">
+  <div class="bg bg-glow"></div>
+  <div class="grid2" style="grid-template-columns:560px 1fr;align-items:center;height:100%">
+    <div>
+      <div class="kicker m">Why it matters</div>
+      <h2 data-a="left"><span class="c-m">Measure</span> before you scale</h2>
+      <p class="lead" data-a="left">Track three numbers from day one: <b>task success</b>, <b>latency</b> and <b>cost per task</b>. Replace these sample values with your own data.</p>
+      <div class="row mt3" data-a="up">
+        <div class="card" style="--c:#F242BB;flex:1"><span class="tag">Success</span><div style="font-size:52px;font-weight:900" class="c-m"><span data-count="94">94</span>%</div><p>tasks solved</p></div>
+        <div class="card" style="--c:#41B3FF;flex:1"><span class="tag">p95 latency</span><div style="font-size:52px;font-weight:900" class="c-c"><span data-count="1.8">1.8</span>s</div><p>end to end</p></div>
+        <div class="card glow" style="--c:#00FF77;flex:1"><span class="tag">Cost</span><div style="font-size:52px;font-weight:900" class="c-n"><span data-count="1.2">1.2</span>¢</div><p>per task</p></div>
+      </div>
+    </div>
+    <div class="col" style="gap:22px;padding-left:40px" data-a="right">
+      <div class="mono faint" style="font-size:13px;letter-spacing:.14em">SAMPLE DATA · EVAL SUITE OF 200 TASKS</div>
+      <div><div class="row" style="justify-content:space-between"><b>Baseline prompt</b><span class="mono muted">61%</span></div><div class="bar-h mt1"><span style="--w:61%;--c:#6C6C80;--c2:#94A3B8"></span></div></div>
+      <div><div class="row" style="justify-content:space-between"><b>+ tools</b><span class="mono muted">78%</span></div><div class="bar-h mt1"><span style="--w:78%;--c:#41B3FF;--c2:#6876FF;--d:.6s"></span></div></div>
+      <div><div class="row" style="justify-content:space-between"><b>+ memory</b><span class="mono muted">86%</span></div><div class="bar-h mt1"><span style="--w:86%;--c:#AD5CFF;--c2:#F242BB;--d:.8s"></span></div></div>
+      <div><div class="row" style="justify-content:space-between"><b>+ guardrails and evals</b><span class="mono muted">94%</span></div><div class="bar-h mt1"><span style="--w:94%;--d:1s"></span></div></div>
+    </div>
+  </div>
+  <div class="foot-src">Sample values for the template. Always cite the source of real numbers here.</div>
+</section>
+
+<!-- ============================ 4. AGENDA ============================ -->
+<section class="slide" data-title="Agenda">
+  <div class="bg bg-glow"></div>
+  <div class="kicker">Agenda</div>
+  <h2 data-a="up">Today's journey</h2>
+  <div style="margin-top:46px;padding:30px;border:2px dashed rgba(142,72,255,.45);border-radius:20px;width:1000px;display:flex;flex-direction:column;gap:16px">
+    <div class="row" style="align-items:center" data-a="left"><span style="font-size:34px;font-weight:900;color:var(--orange);width:70px">01</span><div class="agenda-bar">Foundations <span>what an agent is</span></div></div>
+    <div class="row" style="align-items:center" data-a="left"><span style="font-size:34px;font-weight:900;color:var(--orange);width:70px">02</span><div class="agenda-bar">The agent loop <span>think, act, observe</span></div></div>
+    <div class="row" style="align-items:center" data-a="left"><span style="font-size:34px;font-weight:900;color:var(--orange);width:70px">03</span><div class="agenda-bar">Tools and memory <span>code, terminal, chat</span></div></div>
+    <div class="row" style="align-items:center" data-a="left"><span style="font-size:34px;font-weight:900;color:var(--orange);width:70px">04</span><div class="agenda-bar">Production <span>guardrails, evals, deploy</span></div></div>
+  </div>
+  <div style="position:absolute;right:110px;top:250px;width:330px" data-a="zoom">
+    <div class="card glow" style="--c:#00FF77;text-align:center;padding:30px">
+      <div style="font-size:84px;font-weight:900" class="hl" data-count="12">12</div>
+      <p style="font-size:18px">runnable demos<br>aligned with the slides</p>
+      <div class="demo mt2" style="font-size:13px">demos/01 … demos/12</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 5. SECTION 01 ============================ -->
+<section class="slide nofoot section" data-title="01 · Foundations">
+  <div class="bg bg-aurora"></div>
+  <div class="sec-num">01</div>
+  <div class="sec">
+    <div class="sec-ico" data-a="pop"><svg viewBox="0 0 24 24"><use href="#i-brain"/></svg></div>
+    <div><div class="kicker g" data-a="left">Section 01</div><h1 data-a="left" style="font-weight:300">Foundations of<br><b style="font-weight:800">AI agents</b></h1></div>
+  </div>
+</section>
+
+<!-- ============================ 6. CONCEPT ============================ -->
+<section class="slide" data-title="What is an agent?">
+  <div class="bg bg-glow"></div>
+  <div class="row" style="height:100%;align-items:center;gap:60px">
+    <div style="width:520px">
+      <div class="kicker" data-a="left">Definition</div>
+      <h1 style="font-size:58px" data-a="left">What is an <span class="hl3">AI agent</span>?</h1>
+      <p class="lead" style="font-size:21px" data-a="left">A system that <b class="c-p">perceives</b>, <b class="c-n">reasons</b> and <b class="c-c">acts</b> to reach a goal, with a language model as its brain.</p>
+    </div>
+    <div style="width:3px;height:620px;background:linear-gradient(var(--purple),var(--green));border-radius:3px" data-a="zoom"></div>
+    <div class="grid2 fill" style="gap:22px">
+      <div class="card" style="--c:#AD5CFF" data-a="right"><div class="row" style="align-items:center"><div class="ico" style="--c:#AD5CFF"><svg><use href="#i-robot"/></svg></div><div><h3>Autonomous</h3><p>Chooses the steps, no fixed flow.</p></div></div></div>
+      <div class="card" style="--c:#41B3FF" data-a="right"><div class="row" style="align-items:center"><div class="ico" style="--c:#0B9ADD"><svg><use href="#i-plan"/></svg></div><div><h3>Plans and checks</h3><p>Splits tasks and verifies results.</p></div></div></div>
+      <div class="card" style="--c:#F242BB" data-a="right"><div class="row" style="align-items:center"><div class="ico" style="--c:#F242BB"><svg><use href="#i-db"/></svg></div><div><h3>Uses your data</h3><p>APIs, databases, knowledge bases.</p></div></div></div>
+      <div class="card" style="--c:#38EF7D" data-a="right"><div class="row" style="align-items:center"><div class="ico" style="--c:#00b85c"><svg><use href="#i-tool"/></svg></div><div><h3>Calls tools</h3><p>Takes real actions in real systems.</p></div></div></div>
+      <div class="card" style="--c:#FF9900;grid-column:1/3" data-a="up"><div class="row" style="align-items:center"><div class="ico" style="--c:#FF9900"><svg><use href="#i-mem"/></svg></div><div><h3>Remembers</h3><p>Short term (this conversation) and long term (the user and past tasks).</p></div></div></div>
+    </div>
+  </div>
+  <aside class="notes"><p>Stress the three verbs. Everything else in the talk hangs from them.</p></aside>
+</section>
+
+<!-- ============================ 7. AGENT LOOP (timeline) ============================ -->
+<section class="slide" data-title="The agent loop" data-cycle="13">
+  <div class="bg bg-glow"></div>
+  <div class="kicker g">Example trace</div>
+  <h2 data-a="up">The <span class="hl">agent loop</span>: model call, tool call, answer</h2>
+  <div class="row" style="margin-top:30px;gap:36px">
+    <div style="position:relative;width:830px;height:540px" data-a="zoom">
+      <svg viewBox="0 0 830 540" style="position:absolute;inset:0;width:830px;height:540px">
+        <rect x="270" y="10" width="555" height="520" rx="22" fill="rgba(142,72,255,.04)" stroke="#8E48FF" stroke-dasharray="8 8" stroke-width="2"/>
+        <text x="548" y="40" fill="#B789F0" font-size="14" text-anchor="middle" font-family="JetBrains Mono" letter-spacing="3">AGENT LOOP</text>
+        <g fill="none" stroke-width="3" class="flow slow">
+          <path d="M190 90 L330 210" stroke="#C8C8D4"/><path d="M510 215 L630 100" stroke="#00FF77"/>
+          <path d="M510 315 L630 430" stroke="#41B3FF"/><path d="M330 320 L190 430" stroke="#FF9900"/>
+        </g>
+        <g font-family="JetBrains Mono" font-size="14"><text x="555" y="145" fill="#00FF77">model call</text><text x="575" y="390" fill="#41B3FF">tool call</text><text x="150" y="160" fill="#C8C8D4">prompt</text><text x="130" y="370" fill="#FF9900">answer</text></g>
+      </svg>
+      <div class="node" style="left:30px;top:40px;width:160px;height:70px;--c:#FFFFFF" data-t="0-1.3"><svg><use href="#i-chat"/></svg>Prompt</div>
+      <div class="node" style="left:30px;top:410px;width:160px;height:70px;--c:#FF9900" data-t="10.4-11.7"><svg><use href="#i-check"/></svg>Result</div>
+      <div class="node" style="left:320px;top:180px;width:190px;height:170px;--c:#B789F0;flex-direction:column;background:linear-gradient(135deg,#2a1d55,#171230)" data-t="1.3-2.6,3.9-5.2,6.5-7.8,9.1-10.4"><span style="font-size:28px;color:#fff">Agent</span><span class="mono" style="font-size:12px;color:#B789F0">your code</span></div>
+      <div class="node" style="left:630px;top:40px;width:170px;height:70px;--c:#00FF77" data-t="2.6-3.9,7.8-9.1"><svg><use href="#i-brain"/></svg>Model</div>
+      <div class="node" style="left:630px;top:410px;width:170px;height:70px;--c:#41B3FF" data-t="5.2-6.5"><svg><use href="#i-tool"/></svg>Tools</div>
+      <div class="tok" data-kf="0:left=190px|top=75px|--tc=#FFFFFF;1.3:left=415px|top=345px|--tc=#B789F0;2.6:left=632px|top=75px|--tc=#00FF77;3.9:left=415px|top=345px|--tc=#B789F0;5.2:left=632px|top=445px|--tc=#41B3FF;6.5:left=415px|top=345px|--tc=#B789F0;7.8:left=632px|top=75px|--tc=#00FF77;9.1:left=415px|top=345px|--tc=#B789F0;10.4:left=190px|top=445px|--tc=#FF9900"></div>
+    </div>
+    <div class="fill col" style="gap:10px" data-a="right">
+      <div class="lx-step" style="--c:#FFFFFF" data-t="0-1.3"><i>1</i><div><b>User prompt</b><span>"How much is 1,200 USD in EUR?"</span></div></div>
+      <div class="lx-step" style="--c:#B789F0" data-t="1.3-2.6"><i>2</i><div><b>Agent builds the context</b><span>system prompt + tools + history</span></div></div>
+      <div class="lx-step" style="--c:#00FF77" data-t="2.6-5.2"><i>3</i><div><b>Model call #1</b><span>needs a rate → toolUse: fx_rate("USD", "EUR")</span></div></div>
+      <div class="lx-step" style="--c:#41B3FF" data-t="5.2-6.5"><i>4</i><div><b>Tool call</b><span>fx_rate("USD", "EUR") → 0.92</span></div></div>
+      <div class="lx-step" style="--c:#B789F0" data-t="6.5-7.8"><i>5</i><div><b>Observe</b><span>toolResult is added to the history</span></div></div>
+      <div class="lx-step" style="--c:#00FF77" data-t="7.8-10.4"><i>6</i><div><b>Model call #2</b><span>1,200 × 0.92 = 1,104 → stop_reason=end_turn</span></div></div>
+      <div class="lx-step" style="--c:#FF9900" data-t="10.4-12.5"><i>7</i><div><b>Final answer</b><span>1,200 USD ≈ 1,104 EUR (sample rate)</span></div></div>
+    </div>
+  </div>
+  <div class="demos"><span class="demo">demos/04_agent_loop.py</span></div>
+  <aside class="notes"><p>Let the animation run once in silence, then narrate the second cycle step by step.</p></aside>
+</section>
+
+<!-- ============================ 8. CODE + TERMINAL ============================ -->
+<section class="slide" data-title="Hello agent">
+  <div class="bg bg-glow"></div>
+  <div class="kicker c">Hands on</div>
+  <h2 data-a="up">Hello agent: <span class="c-c">a tool</span> and <span class="c-n">a loop</span> in 12 lines</h2>
+  <div class="row" style="margin-top:34px;gap:34px;align-items:flex-start">
+    <div class="code" style="width:820px" data-a="left"><div class="win"><div class="bar"><i></i><i></i><i></i><span>agent.py</span></div><pre class="py">from agents import Agent, tool
+
+@tool
+def fx_rate(base: str, target: str) -> float:
+    """Return the exchange rate between two currencies."""
+    return rates.get(base, target)
+
+agent = Agent(
+    system_prompt="You are a precise finance assistant.",
+    tools=[fx_rate],
+)
+print(agent("How much is 1,200 USD in EUR?"))</pre></div></div>
+    <div class="fill col" style="gap:18px">
+      <div class="term type" data-a="right" style="--td:1.2s"><span class="p">$</span> python agent.py
+<span class="g">› tool call  fx_rate("USD", "EUR")</span>
+<span class="g">› result     0.92</span>
+<span class="y">1,200 USD is about 1,104 EUR.</span>
+<span class="p">$</span> <span class="cur"></span></div>
+      <div class="step-n" style="--c:#41B3FF;--i:0" data-a="right"><span class="badge" style="--c:#0B9ADD">1</span><div><b>Decorate a function</b><span>the docstring becomes the tool description</span></div></div>
+      <div class="step-n" style="--c:#AD5CFF;--i:1" data-a="right"><span class="badge" style="--c:#AD5CFF">2</span><div><b>Give it to the agent</b><span>the model decides when to call it</span></div></div>
+      <div class="step-n" style="--c:#00FF77;--i:2" data-a="right"><span class="badge" style="--c:#00b85c">3</span><div><b>Ask in plain language</b><span>the loop runs until the answer is ready</span></div></div>
+    </div>
+  </div>
+  <aside class="notes"><p>Run the demo live. If the network fails, the terminal on the slide shows the expected output.</p></aside>
+</section>
+
+<!-- ============================ 9. COMPARISON TABLE ============================ -->
+<section class="slide" data-title="Workflow vs agent">
+  <div class="bg bg-glow"></div>
+  <div class="kicker o">Choose wisely</div>
+  <h2 data-a="up">Who decides the flow: <span class="c-c">your code</span> or <span class="c-n">the model</span>?</h2>
+  <table class="t mt3" data-a="up">
+    <tr><th>Pattern</th><th>Flow decided by</th><th>Best for</th><th>Watch out for</th></tr>
+    <tr><td>Single prompt</td><td>your code</td><td>summaries, extraction, classification</td><td>no access to live data</td></tr>
+    <tr><td>Workflow</td><td>your code, model per step</td><td>known steps, compliance, high volume</td><td>rigid when inputs vary</td></tr>
+    <tr><td>Agent</td><td>the model, in a loop</td><td>open ended tasks with tools</td><td>cost and latency without limits</td></tr>
+    <tr><td>Multi agent</td><td>agents delegating to agents</td><td>large tasks with clear specialties</td><td>coordination overhead, evals</td></tr>
+  </table>
+  <div class="callout c"><b>Rule of thumb:</b> start with the simplest pattern that solves the task, measure it, and add autonomy only where it pays off.</div>
+</section>
+
+<!-- ============================ 10. CHAT TIMELINE ============================ -->
+<section class="slide" data-title="Memory in a conversation" data-cycle="11">
+  <div class="bg bg-glow"></div>
+  <div class="row" style="height:100%;gap:56px;align-items:center">
+    <div style="width:560px">
+      <div class="kicker m">Memory</div>
+      <h2 data-a="left">The agent <span class="c-m">remembers</span> what matters</h2>
+      <p class="lead" data-a="left">Short term memory keeps the conversation. Long term memory keeps <b>preferences</b> and <b>facts</b> across sessions.</p>
+      <div class="row mt3" style="gap:12px;flex-wrap:wrap" data-a="up"><span class="pill" style="--c:#F242BB"><span class="dot" style="--c:#F242BB"></span>session state</span><span class="pill" style="--c:#41B3FF"><span class="dot" style="--c:#41B3FF"></span>summaries</span><span class="pill" style="--c:#00FF77"><span class="dot"></span>user profile</span></div>
+    </div>
+    <div class="fill chat" data-a="right">
+      <div class="msg h tl" data-t="0.3"><small>user</small>I prefer answers in euros.</div>
+      <div class="msg a tl" data-t="1.8"><small>agent</small>Noted. I will use EUR from now on.</div>
+      <div class="msg t tl" data-t="3.3">memory.save(user_pref="currency=EUR")</div>
+      <div class="msg h tl" data-t="5"><small>user · next week</small>What did my last trip cost?</div>
+      <div class="msg t tl" data-t="6.5">memory.search("currency") → EUR</div>
+      <div class="msg a tl" data-t="8"><small>agent</small>Your last trip cost 1,104 EUR.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 11. SECTION 02 ============================ -->
+<section class="slide nofoot section" data-title="02 · Production">
+  <div class="bg bg-aurora"></div>
+  <div class="sec-num">02</div>
+  <div class="sec">
+    <div class="sec-ico" data-a="pop"><svg viewBox="0 0 24 24"><use href="#i-rocket"/></svg></div>
+    <div><div class="kicker g" data-a="left">Section 02</div><h1 data-a="left" style="font-weight:300">From demo to<br><b style="font-weight:800">production</b></h1></div>
+  </div>
+</section>
+
+<!-- ============================ 12. CHECKLIST ============================ -->
+<section class="slide" data-title="Production checklist">
+  <div class="bg bg-glow"></div>
+  <div class="kicker g">Checklist</div>
+  <h2 data-a="up">Five things every <span class="hl">production agent</span> needs</h2>
+  <div class="grid2" style="margin-top:40px;grid-template-columns:1fr 1fr;gap:18px 30px">
+    <div class="step-n" style="--c:#F242BB;--i:0" data-a="up"><span class="badge" style="--c:#F242BB">1</span><div><b>Guardrails</b><span>input and output filters, tool permissions, limits on steps and cost</span></div></div>
+    <div class="step-n" style="--c:#41B3FF;--i:1" data-a="up"><span class="badge" style="--c:#0B9ADD">2</span><div><b>Evals</b><span>a test set of real tasks, scored on every change</span></div></div>
+    <div class="step-n" style="--c:#AD5CFF;--i:2" data-a="up"><span class="badge" style="--c:#AD5CFF">3</span><div><b>Observability</b><span>traces of every model and tool call, with latency and cost</span></div></div>
+    <div class="step-n" style="--c:#FF9900;--i:3" data-a="up"><span class="badge" style="--c:#FF9900">4</span><div><b>Human in the loop</b><span>approval for risky actions, easy escalation paths</span></div></div>
+    <div class="step-n" style="--c:#00FF77;--i:4;grid-column:1/3" data-a="up"><span class="badge" style="--c:#00b85c">5</span><div><b>Managed runtime</b><span>isolation, identity, memory and scaling handled by the platform you deploy to</span></div></div>
+  </div>
+  <div class="callout g"><b>Ship small:</b> one agent, one task, one eval set. Then grow.</div>
+</section>
+
+<!-- ============================ 13. THANK YOU ============================ -->
+<section class="slide nofoot" data-title="Thank you" data-init="wave">
+  <div class="bg bg-cover" style="transform:scaleX(-1)"></div><div class="bg bg-grid"></div>
+  <canvas class="fx" width="1600" height="900"></canvas>
+  <div style="position:absolute;left:80px;top:250px;width:900px">
+    <div class="kicker g" data-a="left">Thank you</div>
+    <h1 data-a="left" style="font-size:92px">Thank<br><span class="hl">you!</span></h1>
+    <div class="row mt3" style="gap:14px;flex-wrap:wrap" data-a="up">
+      <span class="pill" style="--c:#00FF77"><span class="dot"></span>example.com/slides</span>
+      <span class="pill" style="--c:#8E48FF"><span class="dot" style="--c:#8E48FF"></span>github.com/your-org/your-demo</span>
+    </div>
+    <div style="margin-top:56px" data-a="up"><div style="font-size:24px;font-weight:800">Your Name</div><div class="muted" style="font-size:17px;margin-top:4px">Role · Organization</div></div>
+  </div>
+</section>
+
+</div></div>
+<div id="hud"><button id="bIdx" title="Index (I)">&#9776;</button><button id="bPrev" title="Previous (Left)">&#8249;</button><button id="bCount" disabled>1</button><button id="bNext" title="Next (Right)">&#8250;</button><button id="bNotes" title="Speaker notes (N)">N</button><button id="bFs" title="Fullscreen (F)">&#9974;</button></div>
+<div id="index"><h4></h4><div class="grid"></div></div>
+<div id="notes"><h4></h4><div class="body"></div></div>
+<script>
+/* =====================================================================
+   DECK CONFIG (the only JavaScript most decks need to touch)
+   ===================================================================== */
+const DECK = {
+  title: "AI Agents: From Prototype to Production",
+  author: "Your Name",
+  footer: "",           // legal or event line shown on content slides (empty hides it)
+  logo: "",             // small logo as a data URI for the footer (empty hides it)
+  locale: "en-US",      // number format of [data-count]
+  ui: { index: "Index", notes: "Speaker notes" },
+  init: {}              // custom per-slide hooks: <section data-init="name"> calls DECK.init.name(slide) once
+};
+
+/* =====================================================================
+   ENGINE (no edits needed)
+   ===================================================================== */
+(function(){
+  const params = new URLSearchParams(location.search);
+  const STATIC = params.has("static");          // ?static: no transitions (screenshots, PDF)
+  const SHOT_T = parseFloat(params.get("t"));    // ?t=8: apply the slide timeline up to second 8 at once
+  if (STATIC) document.documentElement.classList.add("static");
+  const stage = document.getElementById("stage");
+  const slides = [...document.querySelectorAll(".slide")];
+  const total = slides.length;
+  let cur = 0;
+
+  /* ---- scale the 1600x900 stage to the viewport ---- */
+  function fit(){ const s = Math.min(innerWidth / 1600, innerHeight / 900); stage.style.transform = "scale(" + s + ")"; }
+  addEventListener("resize", fit); fit();
+
+  /* ---- python highlighter for <pre class="py"> ---- */
+  const KW = /^(from|import|def|class|return|if|else|elif|for|in|while|with|as|async|await|and|or|not|lambda|try|except|finally|raise|pass|yield|is)$/;
+  const BI = /^(True|False|None|self|print|str|int|float|dict|list|tuple|set|len|range)$/;
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  document.querySelectorAll("pre.py").forEach(pre => {
+    const src = pre.textContent;
+    const re = /(#[^\n]*)|("""[\s\S]*?"""|f?"(?:\\.|[^"\\\n])*"|f?'(?:\\.|[^'\\\n])*')|(@\w+(?:\.\w+)?)|(\b\d[\d_.]*\b)|([A-Za-z_]\w*)(\s*\()?/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index)); last = re.lastIndex;
+      if (m[1]) out += '<span class="tk-c">' + esc(m[1]) + "</span>";
+      else if (m[2]) out += '<span class="tk-s">' + esc(m[2]) + "</span>";
+      else if (m[3]) out += '<span class="tk-d">' + esc(m[3]) + "</span>";
+      else if (m[4]) out += '<span class="tk-n">' + esc(m[4]) + "</span>";
+      else if (m[5]) { const w = m[5]; let c = "";
+        if (KW.test(w)) c = "tk-k"; else if (BI.test(w)) c = "tk-b"; else if (m[6]) c = "tk-f"; else if (/^[A-Z]/.test(w)) c = "tk-t";
+        out += (c ? '<span class="' + c + '">' + esc(w) + "</span>" : esc(w)) + (m[6] ? esc(m[6]) : ""); }
+    }
+    pre.innerHTML = out + esc(src.slice(last));
+  });
+
+  /* ---- footer, stagger delays, SVG path lengths ---- */
+  slides.forEach((s, i) => {
+    if (!s.classList.contains("nofoot")) {
+      const f = document.createElement("div"); f.className = "foot";
+      f.innerHTML = (DECK.logo ? '<img src="' + DECK.logo + '" alt="">' : "") +
+        (DECK.footer ? "<span>" + DECK.footer + "</span>" : "") +
+        '<span class="src">' + DECK.title + (DECK.author ? " · " + DECK.author : "") + "</span>" +
+        '<span class="num">' + (i + 1) + " / " + total + "</span>";
+      s.appendChild(f);
+    }
+    let k = 0;
+    s.querySelectorAll("[data-a]").forEach(el => { if (!el.style.getPropertyValue("--d")) el.style.setProperty("--d", (0.12 + k * 0.09).toFixed(2) + "s"); k++; });
+    s.querySelectorAll(".draw").forEach(p => { try { p.style.setProperty("--len", Math.ceil(p.getTotalLength())); } catch (e) {} });
+  });
+
+  /* ---- index overlay (I) and speaker notes (N) ---- */
+  const idx = document.getElementById("index"), grid = idx.querySelector(".grid");
+  idx.querySelector("h4").textContent = DECK.title + " · " + DECK.ui.index + " (I / Esc)";
+  slides.forEach((s, i) => {
+    const a = document.createElement("a"); a.href = "#" + (i + 1);
+    a.innerHTML = "<b>" + String(i + 1).padStart(2, "0") + "</b>" + (s.dataset.title || "Slide");
+    a.onclick = e => { e.preventDefault(); idx.classList.remove("open"); go(i); };
+    grid.appendChild(a);
+  });
+  const notes = document.getElementById("notes"), notesBody = notes.querySelector(".body");
+  function showNotes(){ const n = slides[cur].querySelector("aside.notes");
+    notes.querySelector("h4").textContent = DECK.ui.notes + " · " + (cur + 1) + " / " + total;
+    notesBody.innerHTML = n ? n.innerHTML : '<p class="faint">No notes for this slide.</p>'; }
+
+  /* ---- live counters: <span data-count="94"> ---- */
+  function countUp(s){ s.querySelectorAll("[data-count]").forEach(el => {
+    const to = parseFloat(el.dataset.count), dec = (el.dataset.count.split(".")[1] || "").length;
+    const fmt = v => v.toLocaleString(DECK.locale, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    if (STATIC) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), D = 1400;
+    (function tick(t){ const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(tick); })(t0);
+  }); }
+
+  /* ---- timeline: [data-t]="t1[-t2],..." toggles .on, [data-kf]="t:prop=val|prop=val;..." sets styles,
+         <section data-cycle="N"> restarts every N s, data-t0 shifts the start (default 0.6 s) ---- */
+  let tlTimers = [];
+  function tlStop(){ tlTimers.forEach(clearTimeout); tlTimers = []; }
+  function tlKf(el){ return (el.dataset.kf || "").split(";").filter(Boolean).map(x => { const i = x.indexOf(":"), t = parseFloat(x.slice(0, i));
+    return [t, x.slice(i + 1).split("|").map(p => { const j = p.indexOf("="); return [p.slice(0, j).trim(), p.slice(j + 1).trim()]; })]; }); }
+  function tlRun(s){
+    tlStop();
+    const els = [...s.querySelectorAll("[data-t]")], kfs = [...s.querySelectorAll("[data-kf]")];
+    if (!els.length && !kfs.length) return;
+    const cyc = parseFloat(s.dataset.cycle || "0"), T0 = parseFloat(s.dataset.t0 || "0.6");
+    const events = [], at = (t, f) => events.push([t, f]);
+    els.forEach(e => e.classList.remove("on"));
+    kfs.forEach(e => { e.style.transition = "none"; const k = tlKf(e); if (k.length && k[0][0] === 0) k[0][1].forEach(([p, v]) => e.style.setProperty(p, v)); void e.offsetWidth; e.style.transition = ""; });
+    els.forEach(e => e.dataset.t.split(",").forEach(w => { const [a, b] = w.split("-").map(parseFloat); at(a, () => e.classList.add("on")); if (!isNaN(b)) at(b, () => e.classList.remove("on")); }));
+    kfs.forEach(e => tlKf(e).forEach(([t, ps]) => { if (t > 0) at(t, () => ps.forEach(([p, v]) => e.style.setProperty(p, v))); }));
+    if (!isNaN(SHOT_T)) { events.sort((a, b) => a[0] - b[0]).forEach(([t, f]) => { if (t <= SHOT_T) f(); }); return; }
+    events.forEach(([t, f]) => tlTimers.push(setTimeout(f, (t + T0) * 1000)));
+    if (cyc) tlTimers.push(setTimeout(() => tlRun(s), (cyc + T0) * 1000));
+  }
+
+  /* ---- built-in canvas effects (data-init="net" | "wave") ---- */
+  const inited = new Set();
+  DECK.init.net = DECK.init.net || function(slide){ const c = slide.querySelector("canvas.fx"); if (!c) return; const x = c.getContext("2d");
+    const P = [...Array(70)].map(() => ({ x: Math.random() * 1600, y: Math.random() * 900, vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6 }));
+    (function f(){ x.clearRect(0, 0, 1600, 900);
+      for (const p of P) { p.x += p.vx; p.y += p.vy; if (p.x < 0 || p.x > 1600) p.vx *= -1; if (p.y < 0 || p.y > 900) p.vy *= -1; }
+      for (let i = 0; i < P.length; i++) { for (let j = i + 1; j < P.length; j++) { const d = Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y);
+        if (d < 150) { x.strokeStyle = "rgba(142,72,255," + (1 - d / 150) * .35 + ")"; x.beginPath(); x.moveTo(P[i].x, P[i].y); x.lineTo(P[j].x, P[j].y); x.stroke(); } }
+        x.fillStyle = i % 4 ? "rgba(183,137,240,.7)" : "rgba(0,255,119,.85)"; x.beginPath(); x.arc(P[i].x, P[i].y, 2, 0, 6.3); x.fill(); }
+      if (!STATIC) requestAnimationFrame(f); })(); };
+  DECK.init.wave = DECK.init.wave || function(slide){ const c = slide.querySelector("canvas.fx"); if (!c) return; const x = c.getContext("2d");
+    (function draw(t){ x.clearRect(0, 0, 1600, 900);
+      for (let j = 0; j < 26; j++) { for (let i = 0; i < 70; i++) { const px = 820 + i * 11, py = 450 + Math.sin(i * 0.18 + t / 900 + j * 0.35) * (60 + j * 7) + (j - 13) * 9;
+        const a = 0.15 + 0.6 * (i / 70); x.fillStyle = j % 3 === 0 ? "rgba(251,211,50," + a * 0.7 + ")" : "rgba(0,255,119," + a + ")"; x.beginPath(); x.arc(px, py, 1.6, 0, 6.3); x.fill(); } }
+      if (!STATIC) requestAnimationFrame(draw); })(0); };
+
+  /* ---- navigation ---- */
+  const bar = document.getElementById("progress"), cnt = document.getElementById("bCount");
+  function go(n){
+    n = Math.max(0, Math.min(total - 1, n));
+    slides.forEach((s, i) => { s.classList.toggle("active", i === n); s.classList.toggle("past", i < n); });
+    cur = n; bar.style.width = ((n + 1) / total * 100) + "%"; cnt.textContent = (n + 1) + "/" + total;
+    history.replaceState(null, "", location.pathname + location.search + "#" + (n + 1));
+    [...grid.children].forEach((a, i) => a.classList.toggle("cur", i === n));
+    countUp(slides[n]); tlRun(slides[n]); if (notes.classList.contains("open")) showNotes();
+    const hook = slides[n].dataset.init;
+    if (hook && DECK.init[hook] && !inited.has(n)) { inited.add(n); DECK.init[hook](slides[n]); }
+  }
+  const next = () => go(cur + 1), prev = () => go(cur - 1);
+  const fs = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); };
+  const toggleNotes = () => { notes.classList.toggle("open"); if (notes.classList.contains("open")) showNotes(); };
+  document.getElementById("bNext").onclick = next; document.getElementById("bPrev").onclick = prev;
+  document.getElementById("bIdx").onclick = () => idx.classList.toggle("open");
+  document.getElementById("bNotes").onclick = toggleNotes; document.getElementById("bFs").onclick = fs;
+  addEventListener("keydown", e => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); }
+    else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === "Home") go(0); else if (e.key === "End") go(total - 1);
+    else if (e.key === "f" || e.key === "F") fs();
+    else if (e.key === "n" || e.key === "N") toggleNotes();
+    else if (["i", "I", "o", "O"].includes(e.key)) idx.classList.toggle("open");
+    else if (e.key === "Escape") { idx.classList.remove("open"); notes.classList.remove("open"); }
+  });
+  let tx = null;
+  addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+  addEventListener("touchend", e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); tx = null; });
+  stage.addEventListener("click", e => { if (e.target.closest("a,button,pre,.term,input,textarea")) return; const r = stage.getBoundingClientRect(); (e.clientX - r.left > r.width * 0.35 ? next : prev)(); });
+  stage.addEventListener("mousemove", e => { const c = e.target.closest(".card"); if (!c) return; const r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%"); c.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%"); });
+  const h = parseInt(location.hash.slice(1)); go(isNaN(h) ? 0 : h - 1);
+  // ?static&t=9&all (PDF export): every slide shows its timeline state at second t and its final counters
+  if (params.has("all") && !isNaN(SHOT_T)) slides.forEach(s => { tlRun(s); countUp(s); });
+})();
+</script>
+</body>
+</html>

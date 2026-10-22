@@ -1,0 +1,28 @@
+{
+  "app": "poetry run python cdk/app.py",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "cdk*.json", "**/__pycache__", "tests", ".venv"]
+  },
+  "context": {
+    "tags": {
+      "Owner": "my-team",
+      "Source": "https://github.com/acme/my-app",
+      "Usage": "Serverless API built with AWS CDK"
+    },
+    "app_config": {
+      "dev": {
+        "main_resources_name": "myapp",
+        "deployment_environment": "dev",
+        "log_level": "DEBUG",
+        "dynamodb_table_name": "items"
+      },
+      "prod": {
+        "main_resources_name": "myapp",
+        "deployment_environment": "prod",
+        "log_level": "INFO",
+        "dynamodb_table_name": "items"
+      }
+    }
+  }
+}

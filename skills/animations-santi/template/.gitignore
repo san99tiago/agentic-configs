@@ -1,0 +1,17 @@
+# Python / Poetry
+.venv/
+__pycache__/
+*.pyc
+
+# Generated artifacts (renders, audio, logs, final videos)
+build/
+media/
+output/
+*.mp4
+*.wav
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.srt

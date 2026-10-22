@@ -1,0 +1,28 @@
+[tool.poetry]
+name = "animation-video"
+version = "0.1.0"
+description = "3Blue1Brown-style 3D animated video (Manim + Kokoro + procedural audio), scaffolded by animations-santi"
+authors = ["{{AUTHOR}}"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.13"
+manim = "^0.19"
+kokoro = ">=0.9.4"
+soundfile = "*"
+numpy = "*"
+scipy = "*"
+
+[tool.poetry.group.validate.dependencies]
+openai-whisper = "^20250625"
+
+[tool.poetry.group.polly]
+optional = true
+
+[tool.poetry.group.polly.dependencies]
+boto3 = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
