@@ -32,13 +32,13 @@ Current skills (keep this list in sync with `skills/` and with the README):
 6. **Writing style.** Never use em dashes or double hyphens as punctuation in prose (code, CLI flags, Markdown syntax and Mermaid arrows are fine). Rewrite the sentence with a comma, colon, period or parentheses.
 7. **Security guardrails** in any infrastructure content: no public S3 buckets, no S3 static website hosting (use CloudFront + S3 with OAC), no Lambda Function URLs (use API Gateway + Lambda), and no `0.0.0.0/0` security groups for APIs or databases (start with a known CIDR; anything public needs an explicit human confirmation).
 8. **Commits belong to the repository owner.** Do not commit or push unless the owner asks, and never add AI co-author trailers to commit messages.
+9. **One instruction file.** `AGENTS.md` is the only instruction file of this repository. Do not add tool-specific ones (`CLAUDE.md`, `CLAUDE.local.md`, `.kiro/steering/`, `.cursorrules`, `GEMINI.md`...): put every rule here so all agents share it.
 
 ## 📁 Repository layout
 
 ```
 .
-├── AGENTS.md                 # this file (single source of truth for agent instructions)
-├── CLAUDE.md                 # imports AGENTS.md for Claude Code (no symlink)
+├── AGENTS.md                 # this file: the ONLY instruction file, read natively by every agent
 ├── README.md                 # human overview, diagrams, license
 ├── LICENSE                   # Apache License 2.0
 ├── assets/                   # README screenshots (compressed JPEG, keep each under ~300 KB)
@@ -96,7 +96,7 @@ metadata:
 
 | Tool | How it reads these instructions | Where skills are installed |
 |---|---|---|
-| Claude Code | `CLAUDE.md` imports `@AGENTS.md` (works on every version; recent versions also read `AGENTS.md` directly) | `~/.claude/skills/` or `.claude/skills/` |
+| Claude Code | reads `AGENTS.md` natively (v2.1.277 or later) because the repository has no `CLAUDE.md`; a `CLAUDE.md` or `CLAUDE.local.md` here would replace it, so keep none | `~/.claude/skills/` or `.claude/skills/` |
 | Kiro CLI / IDE | `AGENTS.md` at the workspace root is always included. Custom agents need `file://AGENTS.md` in `resources` | `~/.kiro/skills/` or `.kiro/skills/` (custom agents also need `skill://~/.kiro/skills/*/SKILL.md` in `resources` and tool access) |
 | OpenCode | reads `AGENTS.md` | `~/.config/opencode/skills/` or `.opencode/skills/` |
 | Codex | reads `AGENTS.md` | `~/.agents/skills/` or `.agents/skills/` |

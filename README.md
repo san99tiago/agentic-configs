@@ -34,7 +34,7 @@ The skills are written **for agents, not for one product**:
 - 🧩 **Tool agnostic**: no Claude-only or Kiro-only frontmatter, relative paths inside each skill, and instructions that use plain shell and Python. The same folder works wherever the Agent Skills format is supported.
 - 🕵️ **Person and customer agnostic** (a MANDATORY rule in [AGENTS.md](AGENTS.md)): no customer names, emails, local paths, account IDs or credentials. Placeholders like `~/...`, `example.com`, `acme` and `<your-aws-profile>` instead. `scripts/validate_skills.py` enforces it, and accepts a private, git-ignored denylist for your own sensitive terms.
 - 🧪 **Deterministic where it matters**: anything fragile (syncing folders, linting diagrams, rendering decks, validating videos) is a script the agent runs, not prose it has to reinterpret.
-- 📜 **One instruction file for every agent**: [AGENTS.md](AGENTS.md) holds the contributor rules; [CLAUDE.md](CLAUDE.md) simply imports it, and Kiro, OpenCode and Codex read `AGENTS.md` natively.
+- 📜 **One instruction file for every agent**: [AGENTS.md](AGENTS.md) holds the contributor rules, and Kiro, Claude Code, OpenCode and Codex all read it natively. No tool-specific instruction files.
 
 ```mermaid
 flowchart LR
@@ -137,7 +137,7 @@ Then just ask your agent: *"draw the architecture of this repo"*, *"make a 3D ex
 | Tool | Reads the repo rules | Loads skills from | Notes |
 |---|---|---|---|
 | Kiro CLI / IDE | `AGENTS.md` (always included) | `~/.kiro/skills`, `.kiro/skills` | custom agents need `skill://` resources, tool access and `file://AGENTS.md` |
-| Claude Code | `CLAUDE.md` → `@AGENTS.md` | `~/.claude/skills`, `.claude/skills` | `metadata` fields are portable to claude.ai uploads too |
+| Claude Code | `AGENTS.md` (native since v2.1.277; no `CLAUDE.md` on purpose) | `~/.claude/skills`, `.claude/skills` | `metadata` fields are portable to claude.ai uploads too |
 | OpenCode | `AGENTS.md` | `~/.config/opencode/skills` (also Claude and `~/.agents` paths) | |
 | Codex | `AGENTS.md` | `~/.agents/skills`, `.agents/skills` | |
 | Anything else | `AGENTS.md` is an open convention | any folder | `sync_skills.py --target NAME=PATH` |
@@ -160,8 +160,7 @@ flowchart TB
 
 ```
 .
-├── AGENTS.md                      # rules for every coding agent (MANDATORY: agnostic skills)
-├── CLAUDE.md                      # imports AGENTS.md for Claude Code
+├── AGENTS.md                      # the only instruction file, read by every coding agent (MANDATORY: agnostic skills)
 ├── README.md
 ├── LICENSE                        # Apache License 2.0
 ├── assets/                        # compressed screenshots used in this README
