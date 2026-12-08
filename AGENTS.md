@@ -15,6 +15,7 @@ Current skills (keep this list in sync with `skills/` and with the README):
 | `animations-santi` | 3Blue1Brown style 3D explainer videos: Manim CE, Kokoro voices, procedural music and SFX, automated QA |
 | `ppts-slides-santi` | Single file, animated HTML slide decks (keyboard deck engine, design system, QA and PDF export) |
 | `god-synchronizer` | Finds the agents and skills configured in Kiro CLI, Claude Code, OpenCode and Codex, and replicates skills between them as real copies |
+| `obsidian-aws-refresh-credentials` | Refreshes the AWS keys of the Obsidian Remotely Save plugin (S3 remote) from the session credentials, for a configurable list of vaults, with masked output |
 
 ## 🚨 MANDATORY rules
 

@@ -64,6 +64,7 @@ flowchart LR
 | 🎬 [`animations-santi`](skills/animations-santi/SKILL.md) | 3Blue1Brown-style 3D explainer videos: Manim, Kokoro voices, procedural music and SFX, automated QA | 1.0.0 |
 | 🎤 [`ppts-slides-santi`](skills/ppts-slides-santi/SKILL.md) | Single-file animated HTML decks with a keynote style, QA, screenshots and PDF export | 1.0.0 |
 | 🔄 [`god-synchronizer`](skills/god-synchronizer/SKILL.md) | Finds the agents and skills of every tool and keeps skills in sync as real copies | 1.0.0 |
+| 🔑 [`obsidian-aws-refresh-credentials`](skills/obsidian-aws-refresh-credentials/SKILL.md) | Refreshes the AWS keys of the Obsidian Remotely Save plugin (S3 remote) from the session, with masked output | 1.0.0 |
 
 ### 🏗️ cdk-infrastructure
 
@@ -105,6 +106,20 @@ flowchart LR
 
 ![god-synchronizer in action: scan, apply and an idempotent second run](assets/god-synchronizer.jpg)
 
+### 🔑 obsidian-aws-refresh-credentials
+
+**What**: takes the AWS credentials of the current session (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or an AWS CLI profile) and writes them into the S3 settings of the Obsidian [Remotely Save](https://github.com/remotely-save/remotely-save) plugin, for every vault you registered. `refresh_credentials.py` (standard library only) understands the obfuscated `data.json` of the plugin, changes only the two key fields, keeps a private backup outside the vault, offers a dry run, an optional `head-bucket` check and, on macOS, an Obsidian restart. The default vault list lives in `~/.config/obsidian-aws-refresh-credentials/vaults.txt`; add more with `--add-vault`, or target others once with `--vault`.
+
+**Why it matters**: rotating keys by hand means pasting secrets into a settings screen, per vault, and agents that "help" tend to print them. Here the secret never reaches the log (masked key ID, secret shown as a length), and the script refuses temporary role credentials, because the plugin has no session token field and the sync would silently break.
+
+```mermaid
+flowchart LR
+    E["AWS credentials<br/>session env or profile"] --> S{{"refresh_credentials.py<br/>dry run · backup · masked log"}}
+    V["vaults.txt · --vault · env list"] --> S
+    S --> D["Remotely Save data.json<br/>of each vault"]
+    D --> R["restart Obsidian · sync"]
+```
+
 ---
 
 ## 🚀 Quick start
@@ -130,7 +145,7 @@ python3 skills/god-synchronizer/scripts/sync_skills.py restore <backup-id> --app
 
 Prefer manual installs? Copy a folder (never symlink it): `cp -R skills/drawio-diagrams ~/.claude/skills/` (or `~/.kiro/skills/`, `~/.config/opencode/skills/`, `~/.agents/skills/`). Kiro custom agents also need `"skill://~/.kiro/skills/*/SKILL.md"` in their `resources`.
 
-Then just ask your agent: *"draw the architecture of this repo"*, *"make a 3D explainer video about vector databases"*, *"build a 20 minute deck about our API"*, *"scaffold the CDK infrastructure for this service"* or *"sync my skills"*.
+Then just ask your agent: *"draw the architecture of this repo"*, *"make a 3D explainer video about vector databases"*, *"build a 20 minute deck about our API"*, *"scaffold the CDK infrastructure for this service"*, *"sync my skills"* or *"refresh the AWS credentials of my Obsidian vault"*.
 
 ## 🧩 Compatibility
 
@@ -171,13 +186,14 @@ flowchart TB
     ├── drawio-diagrams/           # SKILL.md, references/, scripts/, examples/
     ├── animations-santi/          # SKILL.md, references/, scripts/, template/, examples/
     ├── ppts-slides-santi/         # SKILL.md, references/, scripts/, assets/deck-template.html
-    └── god-synchronizer/          # SKILL.md, references/, scripts/sync_skills.py
+    ├── god-synchronizer/          # SKILL.md, references/, scripts/sync_skills.py
+    └── obsidian-aws-refresh-credentials/   # SKILL.md, scripts/refresh_credentials.py
 ```
 
 ## ✅ Quality gates
 
 - `python3 scripts/validate_skills.py`: portable frontmatter, `metadata.author: san99tiago`, semantic `metadata.version`, name equals folder, description under 1024 characters, `SKILL.md` under 500 lines, no symlinks, no home paths, emails, account IDs, keys or tokens, no em dashes in prose. Add `--denylist .private-denylist.txt` (git ignored) for your own private terms.
-- Every script and template shipped by a skill was executed: CDK template (`pytest`, `cdk synth` for two environments), Draw.io examples (lint + PNG, SVG and PDF export), video template (full pipeline at 960x540 with all 8 checks passing), deck template (QA, 13 screenshots, PDF), synchronizer (scan, apply, idempotent rerun and exact restore in a sandbox HOME).
+- Every script and template shipped by a skill was executed: CDK template (`pytest`, `cdk synth` for two environments), Draw.io examples (lint + PNG, SVG and PDF export), video template (full pipeline at 960x540 with all 8 checks passing), deck template (QA, 13 screenshots, PDF), synchronizer (scan, apply, idempotent rerun and exact restore in a sandbox HOME), Obsidian credentials refresh (dry run, apply, idempotent rerun, temporary credentials refusal and a byte-identical round trip of the obfuscated settings in sandbox vaults).
 
 ## 🤝 Contributing
 
