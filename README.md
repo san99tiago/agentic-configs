@@ -64,7 +64,7 @@ flowchart LR
 | 🎬 [`animations-santi`](skills/animations-santi/SKILL.md) | 3Blue1Brown-style 3D explainer videos: Manim, Kokoro voices, procedural music and SFX, automated QA | 1.0.0 |
 | 🎤 [`ppts-slides-santi`](skills/ppts-slides-santi/SKILL.md) | Single-file animated HTML decks with a keynote style, QA, screenshots and PDF export | 1.0.0 |
 | 🔄 [`god-synchronizer`](skills/god-synchronizer/SKILL.md) | Finds the agents and skills of every tool and keeps skills in sync as real copies | 1.0.0 |
-| 🔑 [`obsidian-aws-refresh-credentials`](skills/obsidian-aws-refresh-credentials/SKILL.md) | Refreshes the AWS keys of the Obsidian Remotely Save plugin (S3 remote) from the session, with masked output | 1.0.0 |
+| 🔑 [`obsidian-aws-refresh-credentials`](skills/obsidian-aws-refresh-credentials/SKILL.md) | Refreshes the AWS credentials (session token included) of the Obsidian Sync Engine plugin (S3 module) from the session, with masked output | 2.0.0 |
 
 ### 🏗️ cdk-infrastructure
 
@@ -108,16 +108,18 @@ flowchart LR
 
 ### 🔑 obsidian-aws-refresh-credentials
 
-**What**: takes the AWS credentials of the current session (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or an AWS CLI profile) and writes them into the S3 settings of the Obsidian [Remotely Save](https://github.com/remotely-save/remotely-save) plugin, for every vault you registered. `refresh_credentials.py` (standard library only) understands the obfuscated `data.json` of the plugin, changes only the two key fields, keeps a private backup outside the vault, offers a dry run, an optional `head-bucket` check and, on macOS, an Obsidian restart. The default vault list lives in `~/.config/obsidian-aws-refresh-credentials/vaults.txt`; add more with `--add-vault`, or target others once with `--vault`.
+**What**: takes the AWS credentials of the current session (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`, or an AWS CLI profile) and applies them to the S3 module of the Obsidian [Sync Engine](https://sync.consensia.cc/deep-dive/modules/s3) plugin, for every vault you registered. Sync Engine keeps the key ID in its `data.json` and the two secrets in the Obsidian Keychain, so `refresh_credentials.py` (standard library only) writes the secrets through the official Obsidian CLI (`obsidian eval`), updates `data.json` with a private backup, and calls the plugin's reload hook: no restart. It offers a dry run, an optional `head-bucket` check, an optional sync right after, and a one-time `--enable-cli` setup. The default vault list lives in `~/.config/obsidian-aws-refresh-credentials/vaults.txt`; add more with `--add-vault`, or target others once with `--vault`.
 
-**Why it matters**: rotating keys by hand means pasting secrets into a settings screen, per vault, and agents that "help" tend to print them. Here the secret never reaches the log (masked key ID, secret shown as a length), and the script refuses temporary role credentials, because the plugin has no session token field and the sync would silently break.
+**Why it matters**: temporary credentials (assumed roles, IAM Identity Center) are the safe default, but they expire every few hours, and renewing them by hand means pasting three secrets into a settings screen, per vault, while agents that "help" tend to print them. Here no secret reaches the log or the process list (masked key ID, secrets shown as a length, values handed over in a `0600` temporary file that is deleted at once), and the dry run compares SHA-256 digests only.
 
 ```mermaid
 flowchart LR
-    E["AWS credentials<br/>session env or profile"] --> S{{"refresh_credentials.py<br/>dry run · backup · masked log"}}
+    E["AWS credentials<br/>key ID · secret · session token<br/>session env or profile"] --> S{{"refresh_credentials.py<br/>dry run · backup · masked log"}}
     V["vaults.txt · --vault · env list"] --> S
-    S --> D["Remotely Save data.json<br/>of each vault"]
-    D --> R["restart Obsidian · sync"]
+    S -->|"obsidian eval"| K["Obsidian Keychain<br/>secret key · session token"]
+    S --> D["Sync Engine data.json<br/>key ID · Keychain names"]
+    K --> R["plugin reload hook · sync"]
+    D --> R
 ```
 
 ---
@@ -193,7 +195,7 @@ flowchart TB
 ## ✅ Quality gates
 
 - `python3 scripts/validate_skills.py`: portable frontmatter, `metadata.author: san99tiago`, semantic `metadata.version`, name equals folder, description under 1024 characters, `SKILL.md` under 500 lines, no symlinks, no home paths, emails, account IDs, keys or tokens, no em dashes in prose. Add `--denylist .private-denylist.txt` (git ignored) for your own private terms.
-- Every script and template shipped by a skill was executed: CDK template (`pytest`, `cdk synth` for two environments), Draw.io examples (lint + PNG, SVG and PDF export), video template (full pipeline at 960x540 with all 8 checks passing), deck template (QA, 13 screenshots, PDF), synchronizer (scan, apply, idempotent rerun and exact restore in a sandbox HOME), Obsidian credentials refresh (dry run, apply, idempotent rerun, temporary credentials refusal and a byte-identical round trip of the obfuscated settings in sandbox vaults).
+- Every script and template shipped by a skill was executed: CDK template (`pytest`, `cdk synth` for two environments), Draw.io examples (lint + PNG, SVG and PDF export), video template (full pipeline at 960x540 with all 8 checks passing), deck template (QA, 13 screenshots, PDF), synchronizer (scan, apply, idempotent rerun and exact restore in a sandbox HOME), Obsidian credentials refresh (against a real vault with Sync Engine 3.5.1: CLI setup, dry run, apply with temporary credentials, live plugin reload, `head-bucket` check, sync start, idempotent rerun and a vault without the plugin).
 
 ## 🤝 Contributing
 

@@ -1,50 +1,63 @@
 ---
 name: obsidian-aws-refresh-credentials
 description: >-
-  Refreshes the AWS credentials (Access Key ID and Secret Access Key) that the Obsidian community plugin
-  "Remotely Save" stores for its S3 remote, taking the new values from the AWS environment variables of
-  the current session (or from an AWS CLI profile) and writing them into the plugin settings of one or
-  many vaults. Handles the obfuscated data.json format of the plugin, keeps a private backup, masks every
-  secret in the output and warns when Obsidian must be restarted. Use when the user says "refresh or
-  update the AWS credentials in Obsidian", "rotate the keys of Remotely Save", "my Obsidian S3 sync fails
-  with InvalidAccessKeyId, SignatureDoesNotMatch, ExpiredToken or 403", "actualiza las credenciales de
-  Obsidian", or wants to add another vault to the refresh list. Do not use for other sync plugins,
-  for non-S3 remotes (Dropbox, OneDrive, WebDAV) or to create IAM users or keys.
+  Refreshes the AWS credentials (Access Key ID, Secret Access Key and Session Token) that the Obsidian
+  community plugin "Sync Engine" uses for its S3 module, taking them from the AWS environment variables
+  of the current session (or from an AWS CLI profile) and applying them to one or many vaults. Supports
+  temporary credentials: secrets go into the Obsidian Keychain through the official Obsidian CLI, the
+  key ID goes into the plugin data.json, and the running plugin reloads them without a restart. Masks
+  every secret in the output. Use when the user says "refresh or update the AWS credentials in
+  Obsidian", "rotate the keys of Sync Engine", "my Obsidian S3 sync fails with ExpiredToken,
+  InvalidAccessKeyId, SignatureDoesNotMatch or 403", "actualiza las credenciales de Obsidian", or wants
+  to add another vault to the refresh list. Do not use for other sync plugins (Remotely Save, Obsidian
+  Sync), for non-S3 remotes or to create IAM users, roles or keys.
 license: Apache-2.0
 metadata:
   author: san99tiago
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # obsidian-aws-refresh-credentials
 
-Copy the AWS credentials of the current session into the S3 settings of the Obsidian
-[Remotely Save](https://github.com/remotely-save/remotely-save) plugin, for every registered vault,
-without ever showing a secret. One script does all the work: `scripts/refresh_credentials.py`
-(Python 3.9+, standard library only).
+Copy the AWS credentials of the current session into the S3 module of the Obsidian
+[Sync Engine](https://sync.consensia.cc/deep-dive/modules/s3) plugin, for every registered vault,
+without ever showing a secret. Temporary credentials with a session token are fully supported. One
+script does all the work: `scripts/refresh_credentials.py` (Python 3.9+, standard library only).
 
 ```mermaid
 flowchart LR
-    E["AWS_ACCESS_KEY_ID<br/>AWS_SECRET_ACCESS_KEY<br/>(session env or --profile)"] --> S{{refresh_credentials.py}}
+    E["AWS_ACCESS_KEY_ID<br/>AWS_SECRET_ACCESS_KEY<br/>AWS_SESSION_TOKEN<br/>(session env or --profile)"] --> S{{refresh_credentials.py}}
     V["vaults.txt<br/>--vault PATH<br/>env var list"] --> S
-    S -->|"decode, patch s3 keys, encode"| D["VAULT/.obsidian/plugins/<br/>remotely-save/data.json"]
-    S -->|"0600 copy, last 5"| B["private backups<br/>outside the vault"]
+    S -->|"obsidian eval<br/>(0600 temp file)"| K["Obsidian Keychain<br/>secret key + session token"]
+    S -->|"key ID + Keychain names"| D["VAULT/.obsidian/plugins/<br/>sync-engine/data.json"]
+    S -->|"reload hook"| P["running Sync Engine plugin"]
     S -->|"masked report"| O["agent log"]
-    D --> R["restart Obsidian<br/>or reload the plugin"]
+    K --> P
+    D --> P
 ```
 
 ## Rules (never break these)
 
-1. **Never reveal secrets.** Do not `cat`, `echo`, `printenv`, `env`, decode or paste the plugin
-   `data.json`, its backups, or the AWS variables. Do not pass secrets as command arguments. The only
-   allowed view is the masked output of the script (first 4 and last 4 characters of the key ID, and the
-   length of the secret).
-2. **Only the script edits `data.json`.** The file is not plain JSON by default (see "How the settings
-   file works"), so manual edits corrupt it.
-3. **Dry run first, then apply**, unless the user asked to apply directly.
-4. **Do not create, rotate or delete IAM keys** as part of this skill. It only copies credentials that
-   already exist in the session.
-5. **Never commit** a vault path list, a `data.json` or a backup to any repository.
+1. **Never reveal secrets.** Do not `cat`, `echo`, `printenv`, `env` or paste the AWS variables, and
+   never read Keychain values back (no `getSecret` or `peekSecret` output, no `obsidian eval` that
+   returns a secret). The only allowed view is the masked output of the script (first 4 and last 4
+   characters of the key ID, and the length of each secret).
+2. **Never pass a secret as a command argument**, it would show up in the process list. The script
+   hands the values to Obsidian in a `0600` temporary file that is deleted right after it is read.
+3. **Only the script edits the plugin `data.json` and the Keychain.**
+4. **Dry run first, then apply**, unless the user asked to apply directly.
+5. **Do not create, rotate or delete IAM users, roles or keys** as part of this skill. It only copies
+   credentials that already exist in the session.
+6. **Never commit** a vault path list, a `data.json` or a backup to any repository.
+
+## Requirements
+
+- Obsidian desktop 1.13 or newer, with the Sync Engine plugin enabled and its S3 remote configured once
+  in the vault (bucket, Region, endpoint, and the two Keychain secrets linked).
+- The vault is open in Obsidian while the script runs (the Keychain is only reachable through the app).
+- The Obsidian command line interface is on: Settings, General, Advanced, "Command line interface".
+  One-time setup, the script can do it: `--enable-cli` (add `--restart-obsidian` on macOS when the app
+  is open, ask the user first because it closes and reopens Obsidian).
 
 ## Workflow
 
@@ -56,20 +69,20 @@ Run everything from the skill folder (paths below are relative to it).
    ```
    If the list is empty, ask the user for the vault root (the folder that contains `.obsidian/`) and
    register it once (see "Vaults").
-2. **Dry run.** It reads the credentials from the environment, shows the masked change per vault and
-   writes nothing.
+2. **Dry run.** It reads the credentials, compares them with what the vault holds (only SHA-256 digests
+   leave Obsidian) and writes nothing.
    ```bash
    python3 scripts/refresh_credentials.py --dry-run
    ```
-3. **Apply.** On macOS add `--restart-obsidian` so the app is closed before the write and reopened
-   after it (ask the user first if they have unsaved work or a sync in progress).
+   If it reports that the command line interface is turned off, do the one-time setup from
+   "Requirements" and repeat the dry run.
+3. **Apply.** No restart is needed. Add `--verify` to test the credentials with `head-bucket` on the
+   bucket of the plugin (needs the AWS CLI), and `--sync` to start a sync right after the refresh.
    ```bash
-   python3 scripts/refresh_credentials.py --restart-obsidian     # macOS
-   python3 scripts/refresh_credentials.py                        # any OS, then restart Obsidian by hand
+   python3 scripts/refresh_credentials.py --verify --sync
    ```
-4. **Report** the summary line and the masked values to the user, plus any `ACTION NEEDED` block.
-5. **Optional check**: add `--verify` to test the new credentials with `head-bucket` on the bucket that
-   the plugin is configured with (needs the AWS CLI). Then ask the user to run a sync in Obsidian.
+4. **Report** the summary line and the masked values to the user, plus any `WARN`, `ERROR` or `NOTE`
+   block. With temporary credentials, tell the user when they expire if the script shows it.
 
 Exit codes: `0` success (updated, unchanged or dry run), `1` at least one vault failed, `2` nothing to do
 (no vaults or no credentials).
@@ -101,45 +114,56 @@ To remove a vault, delete its line from the vaults file. Vaults that use a custo
 
 ## Credentials
 
-- Default source: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of the shell that runs the script.
-  If they are missing the script stops with exit code `2`: ask the user to export them in the session
-  (never ask them to paste the values in the chat) or to name a profile.
+- Default source: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and, when present, `AWS_SESSION_TOKEN` of
+  the shell that runs the script. If the first two are missing the script stops with exit code `2`: ask
+  the user to export them in the session (never ask them to paste the values in the chat) or to name a
+  profile.
 - Alternative: `--profile <your-aws-profile>` reads them with `aws configure export-credentials`
-  (AWS CLI v2), without printing them.
-- **Temporary credentials do not work with Remotely Save.** Keys that come with `AWS_SESSION_TOKEN`
-  (assumed roles, IAM Identity Center, `aws login`) need a session token, and the plugin has no field for
-  it (checked on version 0.5.25, the script inspects the installed `main.js`). The script refuses to
-  write them and explains why. The plugin needs long-term keys of an IAM user. Recommend a dedicated
-  user whose policy allows only `s3:ListBucket` on the vault bucket and `s3:GetObject`, `s3:PutObject`,
-  `s3:DeleteObject` on its objects, with the bucket kept private.
-- Only the two key fields change. Endpoint, Region, bucket, prefix and every other setting stay as they
-  are.
+  (AWS CLI v2), without printing them. It also reports the expiration time.
+- **Temporary credentials** (a session token is present): the token is written to the Keychain and the
+  "Session token" option of the plugin is switched on. They expire, usually after 1 to 12 hours, and the
+  sync then fails with `ExpiredToken`: run the refresh again with a fresh session.
+- **Long-term credentials** (IAM user keys, no token): the "Session token" option is switched off and
+  the old token stays unused in the Keychain.
+- Only the credential fields change. Endpoint, Region, bucket, prefix, URL style and every other setting
+  stay as they are.
+- Least privilege for the role or user: `s3:ListBucket` on the vault bucket and `s3:GetObject`,
+  `s3:PutObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on its objects, with the bucket kept
+  private.
 
-## How the settings file works
+## How Sync Engine stores the credentials
 
-- Location: `VAULT/.obsidian/plugins/remotely-save/data.json`.
-- With the default option "obfuscate settings file" the content is
-  `{"readme": "...", "d": "<blob>"}`, where the blob is the settings JSON, encoded as base64url without
-  padding and then reversed. It is obfuscation, not encryption: treat the file as a secret.
-- With that option off, the file is the settings JSON itself. The script detects the format and writes
-  the same one back.
-- The S3 fields are `s3.s3AccessKeyID` and `s3.s3SecretAccessKey`.
-- Obsidian loads the file when the plugin starts and writes it back whenever a setting changes. If the
-  app is open during the update it keeps using the old keys and can overwrite the file, so restart
-  Obsidian (or disable and enable the plugin) right after the update. `--restart-obsidian` does it on
-  macOS.
-- Backups: before every write, the previous file is copied to
-  `~/.local/state/obsidian-aws-refresh-credentials/backups/` with mode `0600` (last 5 per vault). They
-  are kept outside the vault so the plugin never uploads them. To roll back, close Obsidian and copy
-  the wanted backup over `data.json`.
+| Value | Where it lives | Field |
+|---|---|---|
+| Access key ID | `VAULT/.obsidian/plugins/sync-engine/data.json`, plain text | `modules.s3.accessKeyId` |
+| Secret access key | Obsidian Keychain | `modules.s3.secretAccessKey` holds only the secret **name** |
+| Session token | Obsidian Keychain | `modules.s3.sessionToken.value` holds only the secret **name**, `.enabled` switches it on |
+
+- The Obsidian Keychain (Settings, Keychain) is the app's secret storage: one store per vault and per
+  device, encrypted with the operating system keychain. It is not a file that can be edited by hand.
+- The script reaches it with the official Obsidian CLI, `obsidian eval`, which runs JavaScript inside the
+  vault window: `app.secretStorage.setSecret(name, value)`. The script checks that the answering window
+  belongs to the target vault before it writes.
+- Secret names come from `data.json`. When a field is empty the script uses
+  `sync-engine-s3-secret-access-key` and `sync-engine-s3-session-token` and links them.
+- After writing `data.json` the script calls the plugin's own `onExternalSettingsChange()` hook, so the
+  running plugin loads the new key ID at once, and it confirms what the plugin holds in memory.
+- Backups: before every write, the previous `data.json` is copied to
+  `~/.local/state/obsidian-aws-refresh-credentials/backups/` with mode `0600` (last 5 per vault). It
+  holds no secret values, only the key ID and the Keychain names. Keychain values are not backed up.
+- The CLI executable is found on `PATH` (`obsidian`), then in the standard install folders. Override it
+  with `--obsidian-bin PATH` or `OBSIDIAN_BIN`.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
-| `Remotely Save settings not found` | Wrong vault path, or the plugin was never configured there. Open the vault, set up the S3 remote once, retry. |
-| Refused: "credentials are temporary" | The session uses role or SSO credentials. Export long-term IAM user keys instead (see "Credentials"). |
-| Sync still fails right after the update | Obsidian was open and still holds the old keys. Quit and reopen it, then sync. |
-| Old keys came back | A setting was changed in Obsidian before restarting, which rewrote the file. Run the script again with `--restart-obsidian`. |
-| `--verify` says 403 | The keys are valid but the IAM policy does not allow the bucket, or the bucket or Region in the plugin is wrong. |
-| Mobile devices still fail | Each device has its own settings. Update them in the app, or with the plugin's settings export (QR code). |
+| "command line interface is turned off" | One-time setup missing. Turn it on in Settings, General, Advanced, or run `--enable-cli` (`--restart-obsidian` on macOS). |
+| `Sync Engine settings not found` | Wrong vault path, or the plugin was never configured there. Open the vault, set up the S3 remote once, retry. |
+| "could not reach this vault through the Obsidian CLI" | The vault is not open, or Obsidian is still starting. Open the vault and retry. |
+| "does not hold a Keychain secret name" | The field was typed by hand with invalid characters. Link it to a Keychain secret in Settings, Sync Engine. |
+| Sync fails with `ExpiredToken` some hours later | Temporary credentials expired. Refresh again with a fresh session. |
+| "live reload could not be confirmed" | Files are correct but the running plugin did not answer. Disable and enable Sync Engine, or restart Obsidian. |
+| `--verify` says 403 | The credentials are valid but the IAM policy does not allow the bucket, or the bucket or Region in the plugin is wrong. |
+| "installer is out of date" printed by Obsidian | Harmless notice of the CLI. Reinstall Obsidian from the official download to remove it. |
+| Mobile devices still fail | Each device has its own Keychain and settings. Update them in the app on that device. |
